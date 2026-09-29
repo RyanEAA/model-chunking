@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modelvm"
+version = "0.1.0"
+description = "Lossless chunk storage and residency experiments for neural-network parameters"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "lz4>=4.3", "zstandard>=0.23"]
+
+[project.scripts]
+modelvm-compression-benchmark = "modelvm.compression.benchmark:main"
+modelvm-stream-benchmark = "modelvm.stream_benchmark:main"
+
+[tool.setuptools.packages.find]
+include = ["modelvm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
