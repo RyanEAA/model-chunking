@@ -45,6 +45,15 @@ def test_belady_cache_bounds_lru_on_known_trace():
     assert optimal["peak_resident_bytes_highwater"] <= 3
 
 
+def test_cost_aware_cache_retains_expensive_near_reuse():
+    trace = [1, 2, 3, 1]
+    sizes = [0, 1, 1, 1]
+    fifo = simulate_cache(trace, sizes, 2, "fifo")
+    cost_aware = simulate_cache(trace, sizes, 2, "cost_aware",
+                                reload_costs={1: 10.0, 2: 1.0, 3: 1.0})
+    assert cost_aware["hits"] > fifo["hits"]
+
+
 def test_repeated_pass_pipeline_and_warm_cache_metrics(tmp_path):
     rows = run_benchmark(chunks=4, chunk_bytes=4096, passes=3,
                          hot_budget_bytes=8192, warm_budget_bytes=16384,
@@ -64,5 +73,5 @@ def test_lower_bounds_example_and_bytes_per_token():
     bound = streaming_lower_bounds(10_000_000_000, 10_000_000_000, 2.5, 2.5)
     assert bound["minimum_seconds_per_token_from_storage_bandwidth"] == 4.0
     moved = bytes_moved_per_generated_token(10, 20, 30, 2)
-    assert moved["bytes_moved_per_generated_token"] == 15
+    assert moved["bytes_moved_per_generated_token"] == 30
     assert moved["logical_hot_bytes_per_token"] == 15

@@ -41,6 +41,19 @@ def _xor_prev(data: bytes, word: int = 4) -> bytes:
     return bytes(out)
 
 
+def _xor_prev_decode(data: bytes, word: int = 4) -> bytes:
+    if len(data) % word:
+        raise ValueError("xor-prev requires an integral number of words")
+    out = bytearray(len(data))
+    previous = bytes(word)
+    for offset in range(0, len(data), word):
+        encoded = data[offset:offset + word]
+        current = bytes(a ^ b for a, b in zip(encoded, previous))
+        out[offset:offset + word] = current
+        previous = current
+    return bytes(out)
+
+
 def _bit_shuffle(data: bytes, word: int = 4) -> bytes:
     import numpy as np
     if len(data) % (word * 8):
@@ -68,7 +81,7 @@ def _bit_unshuffle(data: bytes, word: int = 4) -> bytes:
 TRANSFORMS: dict[str, tuple[Callable[[bytes], bytes], Callable[[bytes], bytes]]] = {
     "raw": (lambda data: data, lambda data: data),
     "byte_shuffle": (_byte_shuffle, _byte_unshuffle),
-    "xor_prev": (_xor_prev, _xor_prev),
+    "xor_prev": (_xor_prev, _xor_prev_decode),
     "bit_shuffle": (_bit_shuffle, _bit_unshuffle),
 }
 

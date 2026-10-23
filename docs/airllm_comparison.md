@@ -5,6 +5,8 @@ weights with low accelerator residency. ModelVM's research question is therefore
 to retain that small active parameter set while improving repeated-pass throughput,
 reuse, and overlap. AirLLM behavior below is based on its current upstream README and
 implementation; hardware performance claims require same-machine measurements.
+The upstream links below point to mutable `main` and were reviewed on 2026-09-28;
+pin a release or commit for any numerical head-to-head comparison.
 
 ## What AirLLM already solves
 
@@ -21,22 +23,28 @@ implementation; hardware performance claims require same-machine measurements.
   host memory while it is loaded.
 - **Prefetch:** the PyTorch path can submit the next sequential layer load to a worker
   thread while the current module computes. The next module's pre-hook waits on that
-  future if it has not completed. Upstream notes that prefetch support is limited to
-  particular model wrappers, and disables it when its optional compression mode is
-  enabled.
+  future if it has not completed. Upstream documents prefetch for the AirLLMLlama2
+  wrapper; the current base implementation uses a single worker. When CUDA is active,
+  small enough prefetched layer states may be pinned in host memory. Prefetch is disabled
+  with the optional bitsandbytes compression path.
 - **Apple Silicon:** upstream documents an Apple Silicon path requiring both MLX and
   PyTorch. It uses a separate MLX implementation rather than the CUDA/PyTorch hook
-  path. The MLX generation loop loads the embedding and each layer, evaluates the
-  operation with `mx.eval`, and releases the layer before continuing. In its token
-  loop it loads those weights again on subsequent generated tokens.
+  path. The default layered MLX generation loop loads the embedding and each decoder
+  layer, evaluates the operation with `mx.eval`, then releases it before continuing.
+  Its autoregressive token loop reloads the embedding and each layer on later tokens.
+  `test_nonlayered=True` retains layers as a debugging mode, so measurements must use
+  the default streaming setting.
 - **Storage granularity:** the normal streamed module is read from its layer-specific
-  checkpoint file. The safetensors expert-streaming path can seek individual tensor
-  keys from a layer file, so it can load selected MoE experts rather than the full
-  layer. The operating system may satisfy repeated file reads from page cache; a
-  logical read is not necessarily physical SSD traffic.
+  checkpoint file. During checkpoint preparation, AirLLM splits tensors from indexed
+  sharded or single-file safetensors / PyTorch checkpoints into layer-wise shards.
+  At inference, the loader reads that layer file; the safetensors expert-streaming path
+  can seek selected tensor keys within a layer shard and load routed MoE experts.
+  The operating system may satisfy repeated file reads from page cache; a logical read
+  is not necessarily physical SSD traffic.
 - **Compression:** AirLLM offers optional block-wise 4-bit and 8-bit weight
-  quantization through bitsandbytes, which is lossy and outside ModelVM's constraints.
-  It is not a general-purpose lossless parameter codec.
+  quantization through bitsandbytes; its current README also mentions FP8 and some
+  model-specific compressed-tensors support. These are quantized weight formats,
+  rather than a general-purpose lossless parameter codec.
 - **Special cases:** tied embeddings and selected resident modules may remain loaded.
   AirLLM also has a file-mapped host path for very large lookup tables. Sparse MoE
   expert streaming changes the unit of work from a whole layer to selected experts.
@@ -59,8 +67,10 @@ implementation; hardware performance claims require same-machine measurements.
   be measured against a pinned commit/version because upstream is evolving.
 - In the MLX path, explicit `mx.eval` materializes work at each layer boundary. That
   is a clear synchronization point. In the PyTorch path, pre-hook future waits and
-  device placement are synchronization boundaries; exact host-to-device behavior
-  depends on backend and tensor placement.
+  device placement are synchronization boundaries; CUDA prefetch uses pinned memory
+  only when the layer-size threshold is met. The exact transfer/copy behavior depends
+  on backend and tensor placement. Apple Silicon MLX does not use that CUDA prefetch
+  path, so its load/evaluate/delete cycle is sequential in the inspected loop.
 - Safetensors files are opened and tensors materialized on each layer invocation.
   The OS page cache can avoid physical device access while still paying file-read,
   tensor allocation, and host-to-device placement costs. These must be measured
@@ -84,7 +94,8 @@ device memory, and model architecture can materially change results.
 5. **Reuse is a first-class metric.** Record compressed cold bytes, decoded bytes,
    logical hot bytes, cache hits/misses, evictions, promotions, and reloads per token.
 6. **Policies have a bound.** FIFO and LRU are online baselines; Belady/next-use over a
-   known trace estimates the best possible cache replacement for that trace.
+   known trace estimates an upper bound. A reload-cost-aware next-use score is also
+   simulated to test whether unequal storage/decode costs change retention choices.
 
 ## Measurements we need
 
@@ -96,9 +107,11 @@ device memory, and model architecture can materially change results.
   macOS page cache and run both warm-cache and controlled cold-cache cases where
   possible.
 - Measure file read, decompression, CPU-to-MPS/MLX placement, model compute, and
-  scheduling independently. Establish whether PyTorch CPU-to-MPS tensor placement
-  copies data, and measure reusable-buffer alternatives before considering custom
-  Metal work.
+  scheduling independently. An initial CPU-to-MPS copy and reusable-buffer
+  microbenchmark is recorded in `streaming_benchmarks.md`; profile representative
+  model layers and allocator reuse before considering custom Metal work. Apple's
+  shared Metal storage is a hardware capability, while PyTorch's tested
+  `torch.from_file` interface creates CPU tensors only.
 - Sweep hot working sets (128 MB through 4 GB where the model and hardware allow),
   warm-cache capacity, and execution-window size. Plot the resulting throughput vs.
   working-set Pareto curve.
@@ -115,3 +128,10 @@ device memory, and model architecture can materially change results.
 - [AirLLM PyTorch layer hooks and weight loading](https://github.com/lyogavin/airllm/blob/main/air_llm/airllm/airllm_base.py)
 - [AirLLM safetensors layer and expert loading](https://github.com/lyogavin/airllm/blob/main/air_llm/airllm/utils.py)
 - [AirLLM Apple Silicon MLX generation path](https://github.com/lyogavin/airllm/blob/main/air_llm/airllm/airllm_llama_mlx.py)
+
+The upstream README says AirLLM targets one decoder layer on the accelerator at a
+time for its ordinary dense streaming path; tied embeddings, resident modules, MoE
+expert loading, host-resident lookup tables, and newer model-specific paths change
+the exact working set. AirLLM's published low-memory capability is established prior
+art. The open question for ModelVM is whether persistent warm reuse and deeper
+read/decode/compute overlap improve speed at the same working-set budget.

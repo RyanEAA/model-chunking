@@ -1,0 +1,131 @@
+{
+  "evidence_schema": "modelvm-aligned-mmap-evidence-v1",
+  "model_id": "google/gemma-4-E2B",
+  "workload_id": "gemma_e2b_fixed_text_workload_32tok",
+  "prompt_text_included": false,
+  "generated_token_ids_included": false,
+  "logits_included": false,
+  "weights_included": false,
+  "requested_generated_tokens": 32,
+  "steady_decode_window": "generated token steps >= 5",
+  "actual_persistent_decoder_bytes": 3500190790,
+  "selected_group_count": 304,
+  "experiment_seed": 48271,
+  "ple_cache_bytes": 16777216,
+  "trial_count": 26,
+  "same_process_trial_count": 20,
+  "fresh_process_trial_count": 6,
+  "selection_config": {
+    "path": "configs/e2b_execution_aligned_3500.selection.json",
+    "sha256": "bdb17215c0949ec909f583e589135ab35c76889e94c520e5c3049df180938b7a"
+  },
+  "correctness_reference": "First interleaved trial; source comparator stored full logits only in the excluded reference archive.",
+  "source_artifacts": [
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/interleaved_summary.json",
+      "size_bytes": 70051,
+      "sha256": "804a7624dd0ca22581c8f1d493f263254c1b656b6b4d8a8ec888ca8980c7c2cf",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/interleaved_representation_trials.csv",
+      "size_bytes": 9387,
+      "sha256": "156447d01a306297bc5f788406671dfeff8301070bb2660b00c8cf5b83720c6d",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/trials.json",
+      "size_bytes": 49303,
+      "sha256": "58cd804999c934e5ed7f89b0c30a6fe52f89078a210e5e2028dd1a9b5a991108",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_vs_same_process.csv",
+      "size_bytes": 3292,
+      "sha256": "929ef5dd43b3cfdbf829f18d2854cf99ef622a06a06f243c692f591dcd6a0dd6",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_01.json",
+      "size_bytes": 2192,
+      "sha256": "a856e3bf150a1ad0ec40cbb1ec1b4dfcf41433892c770d4651fe753f35288b22",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_02.json",
+      "size_bytes": 2163,
+      "sha256": "d862a73db6c4e689d92bb1fddc6f05bfe83802ae8dbbf352a64fe8543773c0bd",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_03.json",
+      "size_bytes": 2206,
+      "sha256": "0e4e6800cc5c404b7e490b3e36de72cdbfc7641c7db39118c5de78be95cbb9eb",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_04.json",
+      "size_bytes": 2161,
+      "sha256": "cadb3982c62cbc66eb1181c11409ba5fb9a0867afb3dce71756d4121caf8fcf9",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_05.json",
+      "size_bytes": 2173,
+      "sha256": "9ccfde484a319ae564aeb2e35b7a21c52a171400683129056e307fd768c8319b",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/fresh_06.json",
+      "size_bytes": 2194,
+      "sha256": "b7e5462b5e5676fd92729082d683124a69b17f17f37f6395c4235ca527a6e21b",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_execution_aligned_raw/validated_3500/reference_logits.npz",
+      "size_bytes": 15702233,
+      "sha256": "fc81e07394078e2136872ed632725da3c229a314d6918bf5c305062b2841f8e0",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "results/e2b_group_async/group_repeatability.json",
+      "size_bytes": 502770,
+      "sha256": "700173fd08cc341f245abcabeee24bfe320034232b00351c1b10bc3c55e7a92a",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "packed_models/gemma-4-E2B-lz4/manifest.json",
+      "size_bytes": 6833714,
+      "sha256": "056c42adbcc91623a2da33b33bf8015f798bcbad77f01326d7e95e2fb9c9d07d",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "packed_models/gemma-4-E2B-raw/manifest.json",
+      "size_bytes": 6833958,
+      "sha256": "cc72f38e864fbac5eb16575ff4ebac15492f91085fd9752ac82d8204a1e4c697",
+      "copied_into_release": false
+    },
+    {
+      "root": "external_MODELVM_DATA_ROOT",
+      "path": "packed_models/gemma-4-E2B-execution-aligned-raw/manifest.json",
+      "size_bytes": 4738253,
+      "sha256": "f9c40adbdacd742c117cbc592cfd463baccabbe1074a47d10904c2242f712d69",
+      "copied_into_release": false
+    }
+  ],
+  "manifest_accounting_note": "The selected-region logical-byte sum recorded in the selection config differs from the measured persistent decoder count; both are retained there."
+}

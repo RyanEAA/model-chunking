@@ -7,6 +7,8 @@ import csv
 import hashlib
 import json
 import queue
+import resource
+import sys
 import tempfile
 import threading
 import time
@@ -94,14 +96,12 @@ def _record_cold_window(window, root, cache, stats):
             storage_elapsed = time.perf_counter() - t0
             stats["storage_seconds"] += storage_elapsed
             stats["cold_bytes"] += len(encoded)
-            stats["parameter_wait_seconds"] += storage_elapsed
             t0 = time.perf_counter()
             raw = zlib.decompress(encoded)
             decompress_elapsed = time.perf_counter() - t0
             stats["decompression_seconds"] += decompress_elapsed
             stats["decompressed_bytes"] += len(raw)
             stats["decompressions"] += 1
-            stats["parameter_wait_seconds"] += decompress_elapsed
             cache.put(index, raw)
         ready.append((index, raw))
     return ready
@@ -109,6 +109,7 @@ def _record_cold_window(window, root, cache, stats):
 
 def _compute(ready, compute_seconds, stats):
     for _index, raw in ready:
+        stats["logical_hot_bytes"] += len(raw)
         t0 = time.perf_counter()
         hashlib.sha256(raw[:min(4096, len(raw))]).digest()
         if compute_seconds:
@@ -119,7 +120,7 @@ def _compute(ready, compute_seconds, stats):
 def _new_stats():
     return {"storage_seconds": 0.0, "decompression_seconds": 0.0,
             "compute_seconds": 0.0, "cold_bytes": 0, "decompressed_bytes": 0,
-            "decompressions": 0, "parameter_wait_seconds": 0.0}
+            "logical_hot_bytes": 0, "decompressions": 0, "parameter_wait_seconds": 0.0}
 
 
 def run_serial(root: Path, windows, passes, cache_bytes, compute_seconds):
@@ -129,7 +130,9 @@ def run_serial(root: Path, windows, passes, cache_bytes, compute_seconds):
     for _token in range(passes):
         token_start = time.perf_counter()
         for window in windows:
+            wait_start = time.perf_counter()
             ready = _record_cold_window(window, root, cache, stats)
+            stats["parameter_wait_seconds"] += time.perf_counter() - wait_start
             peak_hot = max(peak_hot, sum(len(raw) for _, raw in ready))
             _compute(ready, compute_seconds, stats)
         token_latencies.append(time.perf_counter() - token_start)
@@ -150,13 +153,13 @@ def run_prefetch(root: Path, windows, passes, cache_bytes, compute_seconds):
         future = pool.submit(_record_cold_window, tasks[0][1], root, cache, stats)
         starts[0] = start
         for pos, (token, window) in enumerate(tasks):
+            if starts[token] is None:
+                starts[token] = time.perf_counter()
             wait_start = time.perf_counter()
             ready = future.result()
             stats["parameter_wait_seconds"] += time.perf_counter() - wait_start
             if pos + 1 < len(tasks):
-                next_token, next_window = tasks[pos + 1]
-                if starts[next_token] is None:
-                    starts[next_token] = time.perf_counter()
+                _next_token, next_window = tasks[pos + 1]
                 future = pool.submit(_record_cold_window, next_window, root, cache, stats)
             peak_hot = max(peak_hot, sum(len(raw) for _, raw in ready))
             _compute(ready, compute_seconds, stats)
@@ -270,7 +273,7 @@ def run_pipeline(root: Path, windows, passes, cache_bytes, compute_seconds, queu
 
 def _result(mode, passes, elapsed, latencies, stats, cache, peak_hot):
     moved = bytes_moved_per_generated_token(
-        stats["cold_bytes"], stats["decompressed_bytes"], peak_hot * passes, passes)
+        stats["cold_bytes"], stats["decompressed_bytes"], stats["logical_hot_bytes"], passes)
     return {
         "mode": mode,
         "generated_tokens_simulated": passes,
@@ -297,14 +300,21 @@ def _result(mode, passes, elapsed, latencies, stats, cache, peak_hot):
         "avoided_cold_reads": cache.avoided_reads,
         "avoided_decompressions": cache.avoided_decompressions,
         "peak_active_model_working_set_bytes": peak_hot,
-        "peak_total_process_memory_bytes": None,
+        "peak_total_process_memory_bytes": _peak_process_rss_bytes(),
         **moved,
     }
 
 
+def _peak_process_rss_bytes():
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # macOS reports bytes; Linux and most other Unix systems report KiB.
+    return int(peak if sys.platform == "darwin" else peak * 1024)
+
+
 def run_benchmark(chunks=16, chunk_bytes=1024 * 1024, passes=3,
                   hot_budget_bytes=8 * 1024 * 1024, warm_budget_bytes=0,
-                  compute_ms=2, output_dir=Path("results"), window_chunks: int | None = 8):
+                  compute_ms=2, output_dir=Path("results"), window_chunks: int | None = 8,
+                  policy_budget_bytes: int | None = None):
     with tempfile.TemporaryDirectory(prefix="modelvm-stream-") as tmp:
         root = Path(tmp)
         sizes, compressed_bytes = _make_store(root, chunks, chunk_bytes)
@@ -333,8 +343,20 @@ def run_benchmark(chunks=16, chunk_bytes=1024 * 1024, passes=3,
                                                                               if decode_gbps != float("inf") else 0.0)
             row["best_case_seconds_per_token_if_stages_overlap"] = max(row["minimum_seconds_per_token_from_storage_bandwidth"], row["minimum_seconds_per_token_from_decompression_bandwidth"])
         trace = list(range(chunks)) * passes
-        cache_rows = [simulate_cache(trace, sizes, warm_budget_bytes, policy)
-                      for policy in ("fifo", "lru", "belady")]
+        storage_bps = 2.5e9
+        decode_bps = (rows[-1]["decompressed_bytes_total"] /
+                      rows[-1]["decompression_seconds"]
+                      if rows[-1]["decompression_seconds"] else float("inf"))
+        reload_costs = {
+            index: (root / f"{index:06d}.zlib").stat().st_size / storage_bps
+                  + (sizes[index] / decode_bps if decode_bps != float("inf") else 0.0)
+            for index in range(chunks)
+        }
+        policy_budget = hot_budget_bytes if policy_budget_bytes is None else policy_budget_bytes
+        cache_rows = [simulate_cache(trace, sizes, policy_budget, policy, reload_costs)
+                      for policy in ("fifo", "lru", "belady", "cost_aware")]
+        for policy_row in cache_rows:
+            policy_row["capacity_bytes"] = policy_budget
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / "stream_results.json").write_text(json.dumps(rows, indent=2) + "\n")
         with (output_dir / "stream_results.csv").open("w", newline="") as stream:
@@ -358,11 +380,13 @@ def main(argv=None):
     parser.add_argument("--window-chunks", type=int, default=8)
     parser.add_argument("--warm-budget-mb", type=int, default=0)
     parser.add_argument("--compute-ms", type=float, default=2)
+    parser.add_argument("--policy-budget-mb", type=int, default=4)
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
     args = parser.parse_args(argv)
     rows = run_benchmark(args.chunks, args.chunk_mb * 1024 * 1024, args.passes,
                          args.hot_budget_mb * 1024 * 1024, args.warm_budget_mb * 1024 * 1024,
-                         args.compute_ms, args.output_dir, args.window_chunks)
+                         args.compute_ms, args.output_dir, args.window_chunks,
+                         args.policy_budget_mb * 1024 * 1024)
     print(json.dumps(rows, indent=2))
 
 

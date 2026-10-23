@@ -38,5 +38,7 @@ def bytes_moved_per_generated_token(
         "cold_storage_bytes_per_token": cold_storage_bytes / generated_tokens,
         "decompressed_bytes_per_token": decompressed_bytes / generated_tokens,
         "logical_hot_bytes_per_token": logical_hot_bytes / generated_tokens,
-        "bytes_moved_per_generated_token": (cold_storage_bytes + decompressed_bytes) / generated_tokens,
+        "bytes_moved_per_generated_token": (
+            cold_storage_bytes + decompressed_bytes + logical_hot_bytes
+        ) / generated_tokens,
     }

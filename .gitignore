@@ -1,0 +1,93 @@
+# Python environments and generated interpreter/package files
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local secrets and machine-specific files
+.env
+.env.*
+!.env.example
+credentials.json
+secrets.json
+*.pem
+*.key
+.DS_Store
+.agent-office/
+.agents/
+.codex/
+/agent_logs/
+/logs/
+/docs/agent_state.json
+
+# Checkpoints, downloaded model snapshots, and generated ModelVM packs
+/checkpoints/
+**/checkpoints/
+/packed_models/
+**/packed_models/
+/models/
+/weights/
+*.safetensors
+*.mvmc
+*.gguf
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.bin
+
+# Hugging Face and other generated caches
+.cache/
+**/.cache/
+cache/
+caches/
+
+# Temporary data and partial downloads
+/tmp/
+/temp/
+/tmp-data/
+/temp-data/
+*.tmp
+*.partial
+*.incomplete
+
+# Large/raw experiment artifacts. Keep compact JSON/CSV summaries trackable;
+# place deliberately retained synthetic fixtures under tests/fixtures/.
+/results/raw/
+/results/**/raw/
+/results/**/attempts/
+/results/**/attempt_*/
+/results/**/children/
+/results/**/child_*/
+/results/**/logs/
+/results/**/*trace*.json
+/results/**/mlx_preparation.json
+/results/**/*.log
+/results/**/*.log.*
+/results/**/*.stdout
+/results/**/*.stderr
+/results/**/*.jsonl
+/results/**/*.jsonl.gz
+/results/**/*.tar
+/results/**/*.tar.gz
+/results/**/*.zip
+/results/**/*.npy
+/results/**/*.npz
+/results/**/*.safetensors
+/results/**/*.mvmc
+/results/**/*.bin
+/results/**/*.pt
+/results/**/*.pth
+/results/**/*.ckpt
+/results/**/*.onnx
+
+# Large source-side raw datasets
+/data/raw/
+/data/**/raw/
+
+# Keep intentional synthetic test fixtures even when stored in binary formats
+!/tests/fixtures/
+!/tests/fixtures/**

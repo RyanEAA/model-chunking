@@ -10,11 +10,38 @@ requires-python = ">=3.10"
 dependencies = ["torch>=2.2"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "lz4>=4.3", "zstandard>=0.23"]
+dev = ["pytest>=8", "numpy>=1.26", "lz4>=4.3", "zstandard>=0.23"]
+codecs = ["lz4>=4.3", "zstandard>=0.23"]
+gemma = ["mlx-lm>=0.32.0", "safetensors>=0.8.0", "huggingface_hub>=1.33.0"]
+apple = ["mlx>=0.32; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 
 [project.scripts]
 modelvm-compression-benchmark = "modelvm.compression.benchmark:main"
 modelvm-stream-benchmark = "modelvm.stream_benchmark:main"
+modelvm-transformer-benchmark = "modelvm.transformer_benchmark:main"
+modelvm-hierarchy-benchmark = "modelvm.hierarchy_benchmark:main"
+modelvm-multiblock-benchmark = "modelvm.multiblock_benchmark:main"
+modelvm-backend-benchmark = "modelvm.backend_benchmark:main"
+modelvm-repeatability = "modelvm.repeatability:main"
+modelvm-mlx-readiness = "modelvm.mlx_readiness:main"
+modelvm-preparation-benchmark = "modelvm.preparation_benchmark:main"
+modelvm-chunk-granularity = "modelvm.chunk_granularity_benchmark:main"
+modelvm-real-weight-codec = "modelvm.real_weight_codec:main"
+modelvm-granularity-repeatability = "modelvm.granularity_repeatability:main"
+modelvm-trace-svg = "modelvm.trace_visualization:main"
+modelvm-reload-profile = "modelvm.reload_profile:main"
+modelvm-intra-block = "modelvm.intra_block_benchmark:main"
+modelvm-intra-block-repeatability = "modelvm.intra_block_repeatability:main"
+modelvm-storage-benchmark = "modelvm.storage_benchmark:main"
+modelvm-gemma-checkpoint = "modelvm.gemma_checkpoint:main"
+modelvm-gemma-pack = "modelvm.gemma_pack:main"
+modelvm-gemma-inference = "modelvm.gemma_inference:main"
+modelvm-gemma-decode-benchmark = "modelvm.gemma_decode_benchmark:main"
+modelvm-gemma-decode-report = "modelvm.gemma_decode_report:main"
+modelvm-gemma-decode-search = "modelvm.gemma_decode_search:main"
+modelvm-gemma-ple-benchmark = "modelvm.gemma_ple_benchmark:main"
+modelvm-plot-optimization-frontier = "modelvm.plot_optimization_frontier:main"
+modelvm-remote-benchmark = "modelvm.remote_benchmark:main"
 
 [tool.setuptools.packages.find]
 include = ["modelvm*"]

@@ -15,7 +15,7 @@ class CacheSimulator:
     def __post_init__(self):
         if self.capacity_bytes < 0:
             raise ValueError("capacity_bytes must be nonnegative")
-        if self.policy not in {"fifo", "lru", "belady"}:
+        if self.policy not in {"fifo", "lru", "belady", "cost_aware"}:
             raise ValueError(f"unsupported cache policy: {self.policy}")
         self.resident: dict[int, int] = {}
         self.order: list[int] = []
@@ -26,7 +26,9 @@ class CacheSimulator:
         self.avoided_cold_reads = self.avoided_decompressions = 0
         self.peak_resident_bytes = 0
 
-    def access(self, item: int, size: int, next_uses: dict[int, int] | None = None) -> bool:
+    def access(self, item: int, size: int, next_uses: dict[int, int] | None = None,
+               reload_costs: dict[int, float] | None = None,
+               current_position: int = 0) -> bool:
         if item in self.resident:
             self.hits += 1
             if self.policy == "lru":
@@ -42,6 +44,13 @@ class CacheSimulator:
         while self.bytes_used + size > self.capacity_bytes:
             if self.policy == "belady":
                 victim = max(self.resident, key=lambda key: (next_uses or {}).get(key, float("inf")))
+            elif self.policy == "cost_aware":
+                uses = next_uses or {}
+                def retention_score(key):
+                    distance = max(1, uses.get(key, float("inf")) - current_position)
+                    reload_cost = (reload_costs or {}).get(key, self.resident[key])
+                    return reload_cost / (max(1, self.resident[key]) * distance)
+                victim = min(self.resident, key=retention_score)
             else:
                 victim = self.order[0]
             self.order.remove(victim)
@@ -56,19 +65,20 @@ class CacheSimulator:
 
 
 def simulate_cache(trace: Iterable[int], sizes: Sequence[int], capacity_bytes: int,
-                   policy: str = "lru") -> dict[str, int | float | str]:
+                   policy: str = "lru", reload_costs: dict[int, float] | None = None
+                   ) -> dict[str, int | float | str]:
     accesses = list(trace)
     cache = CacheSimulator(capacity_bytes=capacity_bytes, policy=policy)
     positions: dict[int, list[int]] = {}
     for position, item in enumerate(accesses):
         positions.setdefault(item, []).append(position)
     pointer = {item: 0 for item in positions}
-    for item in accesses:
+    for position, item in enumerate(accesses):
         item_positions = positions[item]
         pointer[item] += 1
         next_uses = {key: points[pointer[key]] if pointer[key] < len(points) else float("inf")
                      for key, points in positions.items() if key in cache.resident}
-        cache.access(item, sizes[item], next_uses)
+        cache.access(item, sizes[item], next_uses, reload_costs, position)
     total = len(accesses)
     return {
         "policy": policy,
